@@ -1,12 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import cx from "clsx";
 import {
   Button,
   Menu,
   Text,
-  Badge,
   Group,
+  ScrollArea,
   Switch,
+  Tooltip,
   getDefaultZIndex,
 } from "@mantine/core";
 import {
@@ -18,14 +19,24 @@ import {
   IconUser,
   IconTag,
   IconLetterCase,
+  IconArchive,
+  IconRosetteDiscountCheck,
+  IconX,
 } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
-import { useGetSpacesQuery } from "@/features/space/queries/space-query";
+import {
+  useGetSpacesQuery,
+  useUnlistedSpaceQuery,
+} from "@/features/space/queries/space-query";
+import { includeSpace } from "@/features/space/space.utils";
 import { SpaceFilterMenu } from "@/features/space/components/space-filter-menu";
 import { CreatorFilterMenu } from "@/features/search/components/creator-filter-menu";
 import { RadioMenuItem } from "@/components/ui/radio-menu-item";
+import { CheckboxMenuItem } from "@/components/ui/checkbox-menu-item";
 import { useHasFeature } from "@/ee/hooks/use-feature";
 import { Feature } from "@/ee/features";
+import { UpgradeBadge } from "@/ee/components/upgrade-badge";
+import { useUpgradeLabel } from "@/ee/hooks/use-upgrade-label";
 import classes from "./search-spotlight-filters.module.css";
 import { useAtom } from "jotai";
 import { workspaceAtom } from "@/features/user/atoms/current-user-atom.ts";
@@ -46,6 +57,8 @@ export function SearchSpotlightFilters({
 }: SearchSpotlightFiltersProps) {
   const { t } = useTranslation();
   const hasAttachmentIndexing = useHasFeature(Feature.ATTACHMENT_INDEXING);
+  const hasPageVerification = useHasFeature(Feature.PAGE_VERIFICATION);
+  const upgradeLabel = useUpgradeLabel();
   const [selectedSpaceId, setSelectedSpaceId] = useState<string | null>(
     spaceId || null
   );
@@ -56,14 +69,26 @@ export function SearchSpotlightFilters({
   );
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
   const [titleOnly, setTitleOnly] = useState(false);
+  const [includeArchived, setIncludeArchived] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  // drop the filter if the license goes away while the dialog is open
+  const verifiedOnlyActive = hasPageVerification && verifiedOnly;
+  const filterMenuTargetRef = useRef<HTMLButtonElement>(null);
   const [openedFilter, setOpenedFilter] = useState<string | null>(null);
   const [visibleFilters, setVisibleFilters] = useState<string[]>([]);
   const [workspace] = useAtom(workspaceAtom);
 
   const { data: spacesData } = useGetSpacesQuery({ limit: 100 });
+  const { data: selectedSpace } = useUnlistedSpaceQuery(
+    selectedSpaceId,
+    spacesData?.items,
+  );
   const selectedSpaceData = selectedSpaceId
-    ? spacesData?.items.find((space) => space.id === selectedSpaceId)
+    ? includeSpace(spacesData?.items ?? [], selectedSpace).find(
+        (space) => space.id === selectedSpaceId,
+      )
     : null;
+  const spaceArchived = !!selectedSpaceData?.archivedAt;
 
   const contentTypeOptions = [
     { value: "page", label: t("Pages") },
@@ -77,19 +102,35 @@ export function SearchSpotlightFilters({
   useEffect(() => {
     onFiltersChange?.({
       spaceId: selectedSpaceId,
+      spaceArchived,
       contentType,
       creatorId: selectedCreatorId,
       labelIds: selectedLabelIds,
       titleOnly,
+      includeArchived,
+      verifiedOnly: verifiedOnlyActive,
     });
   }, [
     selectedSpaceId,
+    spaceArchived,
     contentType,
     selectedCreatorId,
     selectedLabelIds,
     titleOnly,
+    includeArchived,
+    verifiedOnlyActive,
     onFiltersChange,
   ]);
+
+  // the chip can push the open menu's target out of the scrolled row
+  useLayoutEffect(() => {
+    if (includeArchived || verifiedOnlyActive) {
+      filterMenuTargetRef.current?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
+    }
+  }, [includeArchived, verifiedOnlyActive]);
 
   const handleSpaceSelect = (spaceId: string | null) => {
     setSelectedSpaceId(spaceId);
@@ -109,6 +150,7 @@ export function SearchSpotlightFilters({
 
     if (value === "attachment") {
       setSelectedLabelIds([]);
+      setVerifiedOnly(false);
     }
   };
 
@@ -141,7 +183,11 @@ export function SearchSpotlightFilters({
   };
 
   return (
-    <div className={classes.filtersContainer}>
+    <ScrollArea
+      scrollbars="x"
+      scrollbarSize={5}
+      classNames={{ content: classes.filtersContainer }}
+    >
       {workspace?.settings?.ai?.search === true && (
         <div
           style={{
@@ -179,6 +225,7 @@ export function SearchSpotlightFilters({
       <SpaceFilterMenu
         value={selectedSpaceId}
         onChange={handleSpaceSelect}
+        currentSpaceId={spaceId}
         position="bottom-start"
         width={250}
         zIndex={getDefaultZIndex("max")}
@@ -237,11 +284,7 @@ export function SearchSpotlightFilters({
               <Group flex="1" gap="xs">
                 <div>
                   <Text size="sm">{option.label}</Text>
-                  {option.disabled && (
-                    <Badge size="xs" mt={4}>
-                      {t("Enterprise")}
-                    </Badge>
-                  )}
+                  {option.disabled && <UpgradeBadge mt={4} />}
                   {!option.disabled && isAiMode && option.value === "attachment" && (
                     <Text size="xs" mt={4}>
                       {t("AI Answers not available for attachments")}
@@ -341,15 +384,56 @@ export function SearchSpotlightFilters({
         return null;
       })}
 
-      {!isAiMode && addableFilters.length > 0 && (
+      {!isAiMode && verifiedOnlyActive && (
+        <Button
+          variant="light"
+          color="blue"
+          size="sm"
+          radius="xl"
+          leftSection={<IconRosetteDiscountCheck size={16} />}
+          rightSection={<IconX size={14} />}
+          className={cx(classes.filterButton, classes.filterButtonActive)}
+          fw={500}
+          aria-pressed
+          onClick={() => {
+            setVerifiedOnly(false);
+            filterMenuTargetRef.current?.focus();
+          }}
+        >
+          {t("Verified only")}
+        </Button>
+      )}
+
+      {!isAiMode && includeArchived && (
+        <Button
+          variant="light"
+          color="blue"
+          size="sm"
+          radius="xl"
+          leftSection={<IconArchive size={16} />}
+          rightSection={<IconX size={14} />}
+          className={cx(classes.filterButton, classes.filterButtonActive)}
+          fw={500}
+          aria-pressed
+          onClick={() => {
+            setIncludeArchived(false);
+            filterMenuTargetRef.current?.focus();
+          }}
+        >
+          {t("Include archived")}
+        </Button>
+      )}
+
+      {!isAiMode && (
         <Menu
           shadow="md"
-          width={200}
+          width={240}
           position="bottom-end"
           zIndex={getDefaultZIndex("max")}
         >
           <Menu.Target>
             <Button
+              ref={filterMenuTargetRef}
               variant="subtle"
               color="gray"
               size="sm"
@@ -371,9 +455,68 @@ export function SearchSpotlightFilters({
                 {filter.label}
               </Menu.Item>
             ))}
+            {addableFilters.length > 0 && <Menu.Divider />}
+            {contentType !== "attachment" &&
+              (hasPageVerification ? (
+                <Menu.Item
+                  component={CheckboxMenuItem}
+                  aria-checked={verifiedOnly}
+                  closeMenuOnClick={false}
+                  leftSection={<IconRosetteDiscountCheck size={16} />}
+                  rightSection={
+                    <Switch
+                      checked={verifiedOnly}
+                      readOnly
+                      size="sm"
+                      tabIndex={-1}
+                      aria-hidden
+                      style={{ pointerEvents: "none" }}
+                    />
+                  }
+                  onClick={() => setVerifiedOnly(!verifiedOnly)}
+                >
+                  {t("Verified only")}
+                </Menu.Item>
+              ) : (
+                <Tooltip
+                  label={upgradeLabel}
+                  zIndex={getDefaultZIndex("max")}
+                  position="left"
+                >
+                  <Menu.Item
+                    leftSection={<IconRosetteDiscountCheck size={16} />}
+                    aria-disabled
+                    closeMenuOnClick={false}
+                    style={{ opacity: 0.7 }}
+                    rightSection={<UpgradeBadge />}
+                    onClick={() => {}}
+                  >
+                    {t("Verified only")}
+                  </Menu.Item>
+                </Tooltip>
+              ))}
+            <Menu.Item
+              component={CheckboxMenuItem}
+              aria-checked={includeArchived}
+              closeMenuOnClick={false}
+              leftSection={<IconArchive size={16} />}
+              rightSection={
+                <Switch
+                  checked={includeArchived}
+                  readOnly
+                  size="sm"
+                  tabIndex={-1}
+                  aria-hidden
+                  style={{ pointerEvents: "none" }}
+                />
+              }
+              onClick={() => setIncludeArchived(!includeArchived)}
+            >
+              {t("Include archived")}
+            </Menu.Item>
           </Menu.Dropdown>
         </Menu>
       )}
-    </div>
+    </ScrollArea>
   );
 }

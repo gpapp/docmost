@@ -1,15 +1,19 @@
 import {
   IsArray,
   IsBoolean,
+  IsInt,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
 } from 'class-validator';
 
 export const SEARCH_QUERY_MAX_LENGTH = 200;
+// three pages of 100; ranked results past that are rarely relevant
+export const SEARCH_MAX_OFFSET = 200;
 
 export class SearchDTO {
   @IsOptional()
@@ -39,11 +43,24 @@ export class SearchDTO {
   titleOnly?: boolean;
 
   @IsOptional()
-  @IsNumber()
+  @IsBoolean()
+  verifiedOnly?: boolean;
+
+  // searches without a spaceId leave archived spaces out unless this is set
+  @IsOptional()
+  @IsBoolean()
+  includeArchived?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
   limit?: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(0)
+  @Max(SEARCH_MAX_OFFSET)
   offset?: number;
 }
 
@@ -72,6 +89,11 @@ export class SearchSuggestionDTO {
   @IsBoolean()
   includeUsers?: boolean;
 
+  // Only applies when includeUsers is true; defaults to false.
+  @IsOptional()
+  @IsBoolean()
+  includeDeactivatedUsers?: boolean;
+
   @IsOptional()
   @IsBoolean()
   includeGroups?: boolean;
@@ -85,6 +107,8 @@ export class SearchSuggestionDTO {
   spaceId?: string;
 
   @IsOptional()
-  @IsNumber()
+  @IsInt()
+  @Min(1)
+  @Max(100)
   limit?: number;
 }

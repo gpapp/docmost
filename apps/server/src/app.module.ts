@@ -7,6 +7,7 @@ import { AuditActorInterceptor } from './common/interceptors/audit-actor.interce
 import { CoreModule } from './core/core.module';
 import { EnvironmentModule } from './integrations/environment/environment.module';
 import { CollaborationModule } from './collaboration/collaboration.module';
+import { CollabAccessModule } from './collaboration/collab-access.module';
 import { WsModule } from './ws/ws.module';
 import { DatabaseModule } from '@docmost/db/database.module';
 import { StorageModule } from './integrations/storage/storage.module';
@@ -17,6 +18,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { HealthModule } from './integrations/health/health.module';
 import { ExportModule } from './integrations/export/export.module';
 import { ImportModule } from './integrations/import/import.module';
+import { LinkPreviewModule } from './integrations/link-preview/link-preview.module';
 import { SecurityModule } from './integrations/security/security.module';
 import { TelemetryModule } from './integrations/telemetry/telemetry.module';
 import { RedisModule } from '@nestjs-labs/nestjs-ioredis';
@@ -83,12 +85,14 @@ try {
       inject: [EnvironmentService],
     }),
     CollaborationModule,
+    CollabAccessModule,
     WsModule,
     QueueModule,
     StaticModule,
     HealthModule,
     ImportModule,
     ExportModule,
+    LinkPreviewModule,
     StorageModule.forRootAsync({
       imports: [EnvironmentModule],
     }),

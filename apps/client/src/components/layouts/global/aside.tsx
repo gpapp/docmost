@@ -1,5 +1,6 @@
 import { ActionIcon, Box, Group, ScrollArea, Title, Tooltip } from "@mantine/core";
 import { IconX } from "@tabler/icons-react";
+import { CommentErrorBoundary } from "@/features/comment/components/comment-error-boundary.tsx";
 import { useAtom } from "jotai";
 import { asideStateAtom } from "@/components/layouts/global/hooks/atoms/sidebar-atom.ts";
 import React, { lazy, ReactNode, Suspense, useEffect } from "react";
@@ -7,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { useAtomValue } from "jotai";
 import { pageEditorAtom } from "@/features/editor/atoms/editor-atoms.ts";
 import { ASIDE_PANEL_ID } from "@/hooks/use-toggle-aside.tsx";
+import { lazyWithPrefetch } from "@/lib/lazy-prefetch.ts";
 
 const CommentListWithTabs = lazy(
   () => import("@/features/comment/components/comment-list-with-tabs.tsx"),
@@ -16,7 +18,7 @@ const TableOfContents = lazy(() =>
     "@/features/editor/components/table-of-contents/table-of-contents.tsx"
   ).then((m) => ({ default: m.TableOfContents })),
 );
-const AsideChatPanel = lazy(
+const AsideChatPanel = lazyWithPrefetch(
   () => import("@/ee/ai-chat/components/aside-chat-panel"),
 );
 const PageDetailsAside = lazy(() =>
@@ -41,7 +43,11 @@ export default function Aside() {
 
   switch (tab) {
     case "comments":
-      component = <CommentListWithTabs />;
+      component = (
+        <CommentErrorBoundary>
+          <CommentListWithTabs />
+        </CommentErrorBoundary>
+      );
       title = "Comments";
       break;
     case "toc":

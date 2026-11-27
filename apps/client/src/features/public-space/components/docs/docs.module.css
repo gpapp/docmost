@@ -1,10 +1,8 @@
-/* Design tokens for the public docs surface. Declared on :root (not .root)
- * because mobile drawers and the spotlight render in portals outside the shell
- * subtree. The accent pair is overridden at runtime by docs-theme.ts. */
+/* Set docs tokens on the document while the shell is mounted so portals inherit them. */
 /* light-dark() cannot live in a bare :root block (the transform emits a
  * descendant selector that never matches :root), so dark values get their own
  * attribute-qualified block; flipping semantics ride Mantine's own vars. */
-:root {
+:root:has(.root) {
   --docs-header-h: 56px;
   --docs-sidebar-w: 280px;
   --docs-toc-w: 240px;
@@ -26,7 +24,7 @@
   --docs-header-bg: color-mix(in srgb, var(--docs-bg) 78%, transparent);
 }
 
-:root[data-mantine-color-scheme="dark"] {
+:root[data-mantine-color-scheme="dark"]:has(.root) {
   --docs-bg: var(--mantine-color-body);
   --docs-fg: oklch(90% 0 0);
   --docs-nav-fg: oklch(72% 0 0);
@@ -35,6 +33,9 @@
 }
 
 .root {
+  --editor-pin-offset: calc(
+    var(--docs-header-h) + var(--announcement-banners-height, 0px)
+  );
   min-height: 100dvh;
   background-color: var(--docs-bg);
   color: var(--docs-fg);
@@ -44,7 +45,7 @@
 
 .header {
   position: sticky;
-  top: 0;
+  top: var(--announcement-banners-height, 0px);
   z-index: 90;
   height: var(--docs-header-h);
   padding-inline: rem(20px);
@@ -209,8 +210,9 @@
  * they drop into flow above the content so breadcrumbs never run under them. */
 .articleActions {
   position: absolute;
+  z-index: 1;
   top: rem(30px);
-  right: rem(24px);
+  right: rem(32px);
   display: inline-flex;
   align-items: center;
   gap: rem(6px);
@@ -252,8 +254,10 @@
   grid-column: 1;
   width: var(--docs-sidebar-w);
   position: sticky;
-  top: var(--docs-header-h);
-  height: calc(100dvh - var(--docs-header-h));
+  top: calc(var(--docs-header-h) + var(--announcement-banners-height, 0px));
+  height: calc(
+    100dvh - var(--docs-header-h) - var(--announcement-banners-height, 0px)
+  );
   display: flex;
   flex-direction: column;
   padding: rem(20px) rem(10px) rem(16px) rem(20px);
@@ -323,8 +327,10 @@
   grid-column: 3;
   width: var(--docs-toc-w);
   position: sticky;
-  top: var(--docs-header-h);
-  max-height: calc(100dvh - var(--docs-header-h));
+  top: calc(var(--docs-header-h) + var(--announcement-banners-height, 0px));
+  max-height: calc(
+    100dvh - var(--docs-header-h) - var(--announcement-banners-height, 0px)
+  );
   overflow-y: auto;
   scrollbar-width: thin;
   padding: rem(36px) rem(16px) rem(24px) rem(4px);
@@ -585,6 +591,16 @@
   }
 }
 
+/* Empty breadcrumb row so the title never runs under the pinned page actions. */
+.breadcrumbsSpacer {
+  height: rem(22px);
+  margin-bottom: rem(6px);
+
+  @media (max-width: $mantine-breakpoint-sm) {
+    display: none;
+  }
+}
+
 .crumbLink {
   color: var(--docs-muted);
   text-decoration: none;
@@ -813,7 +829,7 @@
   color: var(--docs-accent);
 }
 
-/* Internal page links (mentions, subpages lists) follow the accent like any
+/* Internal page links (mentions) follow the accent like any
  * other link; the app skin pins them to ink with !important, hence the
  * counter-!important, and the underline tint softens to match. */
 .root :global(.ProseMirror) a[class*="pageMentionLink"] {
@@ -828,7 +844,9 @@
 .root :global(.ProseMirror) h2,
 .root :global(.ProseMirror) h3,
 .root :global(.ProseMirror) h4 {
-  scroll-margin-top: calc(var(--docs-header-h) + rem(16px));
+  scroll-margin-top: calc(
+    var(--docs-header-h) + var(--announcement-banners-height, 0px) + rem(16px)
+  );
 }
 
 /* ---------- Content tables ---------- */
@@ -920,6 +938,7 @@
   .toc,
   .articleActions,
   .breadcrumbs,
+  .breadcrumbsSpacer,
   .pageNav,
   .footer {
     display: none !important;

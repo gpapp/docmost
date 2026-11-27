@@ -35,6 +35,7 @@ import {
   AUDIT_SERVICE,
   IAuditService,
 } from '../../integrations/audit/audit.service';
+import { ApiKeyScope } from '../../common/decorators/api-key-scope.decorator';
 
 @UseGuards(JwtAuthGuard)
 @Controller('shares')
@@ -49,13 +50,14 @@ export class ShareController {
     @Inject(AUDIT_SERVICE) private readonly auditService: IAuditService,
   ) {}
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/')
   async getShares(
     @AuthUser() user: User,
     @Body() pagination: PaginationOptions,
   ) {
-    return this.shareRepo.getShares(user.id, pagination);
+    return this.shareService.getShares(user.id, pagination);
   }
 
   @Public()
@@ -91,20 +93,35 @@ export class ShareController {
   @Public()
   @HttpCode(HttpStatus.OK)
   @Post('/info')
-  async getShare(@Body() dto: ShareIdDto) {
+  async getShare(
+    @Body() dto: ShareIdDto,
+    @AuthWorkspace() workspace: Workspace,
+  ) {
     const share = await this.shareRepo.findById(dto.shareId, {
       includeSharedPage: true,
     });
 
-    if (!share) {
+    if (!share || share.workspaceId !== workspace.id) {
+      throw new NotFoundException('Share not found');
+    }
+
+    const page = await this.pageRepo.findById(share.pageId);
+    if (!page || page.deletedAt) {
       throw new NotFoundException('Share not found');
     }
 
     const sharingAllowed = await this.shareService.isSharingAllowed(
-      share.workspaceId,
+      workspace.id,
       share.spaceId,
     );
     if (!sharingAllowed) {
+      throw new NotFoundException('Share not found');
+    }
+
+    const isRestricted = await this.pagePermissionRepo.hasRestrictedAncestor(
+      share.pageId,
+    );
+    if (isRestricted) {
       throw new NotFoundException('Share not found');
     }
 
@@ -125,6 +142,7 @@ export class ShareController {
     );
   }
 
+  @ApiKeyScope('read')
   @HttpCode(HttpStatus.OK)
   @Post('/for-page')
   async getShareForPage(

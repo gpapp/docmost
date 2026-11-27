@@ -21,7 +21,10 @@ import {
   isCloud,
   isPostHogEnabled,
 } from "@/lib/config.ts";
+import { installChunkLoadRecovery } from "@/lib/chunk-load-recovery.ts";
+import { AppErrorBoundary } from "@/components/ui/app-error-boundary.tsx";
 import posthog from "posthog-js";
+import { DatesLocaleProvider } from "@/components/dates-locale-provider";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,22 +46,28 @@ if (isCloud() && isPostHogEnabled) {
   });
 }
 
+installChunkLoadRecovery();
+
 const container = document.getElementById("root") as HTMLElement;
 const root = (container as any).__reactRoot ??= ReactDOM.createRoot(container);
 
 root.render(
   <BrowserRouter>
     <MantineProvider theme={theme} cssVariablesResolver={mantineCssResolver}>
-      <ModalsProvider>
-        <QueryClientProvider client={queryClient}>
-          <Notifications position="bottom-center" limit={3} zIndex={10000} />
-          <HelmetProvider>
-            <PostHogProvider client={posthog}>
-              <App />
-            </PostHogProvider>
-          </HelmetProvider>
-        </QueryClientProvider>
-      </ModalsProvider>
+      <DatesLocaleProvider>
+        <ModalsProvider>
+          <QueryClientProvider client={queryClient}>
+            <Notifications position="bottom-center" limit={3} zIndex={10000} />
+            <HelmetProvider>
+              <PostHogProvider client={posthog}>
+                <AppErrorBoundary>
+                  <App />
+                </AppErrorBoundary>
+              </PostHogProvider>
+            </HelmetProvider>
+          </QueryClientProvider>
+        </ModalsProvider>
+      </DatesLocaleProvider>
     </MantineProvider>
   </BrowserRouter >,
 );
