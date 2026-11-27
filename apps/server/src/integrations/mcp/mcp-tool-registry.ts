@@ -162,12 +162,18 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   },
   {
     name: 'read_page',
-    description: 'Read full or partial page content as markdown. Returns revision and contentHash.',
+    description:
+      'Read page content. format="markdown" (default) supports partial slices; format="prosemirror" returns the full stored ProseMirror JSON. Returns revision and contentHash.',
     scope: 'read',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'string' },
+        format: {
+          type: 'string',
+          enum: ['markdown', 'prosemirror'],
+          default: 'markdown',
+        },
         start: { type: 'number', minimum: 0 },
         end: { type: 'number', minimum: 0 },
         offset: { type: 'number', minimum: 0 },
@@ -178,46 +184,29 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
     },
   },
   {
-    name: 'read_page_prosemirror',
-    description: 'Read the full raw ProseMirror JSON document of a page.',
-    scope: 'read',
-    inputSchema: {
-      type: 'object',
-      properties: { pageId: { type: 'string' } },
-      required: ['pageId'],
-      additionalProperties: false,
-    },
-  },
-  {
     name: 'write_page',
     description:
-      'Write full or partial markdown content to a page. Pass expectedRevision to prevent silent overwrites.',
+      'Write page content. format="markdown" (default) supports replace/append/prepend and partial ranges; format="prosemirror" replaces the full ProseMirror doc. Pass expectedRevision to prevent silent overwrites.',
     scope: 'write',
     inputSchema: {
       type: 'object',
       properties: {
         pageId: { type: 'string' },
-        content: { type: 'string' },
+        format: {
+          type: 'string',
+          enum: ['markdown', 'prosemirror'],
+          default: 'markdown',
+        },
+        content: {
+          type: ['string', 'object'],
+          description:
+            'Markdown text by default; a ProseMirror doc object when format="prosemirror".',
+        },
         operation: { type: 'string', enum: ['replace', 'append', 'prepend'] },
         start: { type: 'number', minimum: 0 },
         end: { type: 'number', minimum: 0 },
         offset: { type: 'number', minimum: 0 },
         length: { type: 'number', minimum: 0 },
-        expectedRevision: expectedRevisionProperty,
-      },
-      required: ['pageId', 'content'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'write_page_prosemirror',
-    description: 'Replace the full raw ProseMirror JSON document of a page.',
-    scope: 'write',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        pageId: { type: 'string' },
-        content: { type: 'object', additionalProperties: true },
         expectedRevision: expectedRevisionProperty,
       },
       required: ['pageId', 'content'],
@@ -599,12 +588,8 @@ export class McpToolRegistry {
         return this.searchPages(args, ctx);
       case 'read_page':
         return this.readPage(args, ctx);
-      case 'read_page_prosemirror':
-        return this.readPageProsemirror(args, ctx);
       case 'write_page':
         return this.writePage(args, ctx);
-      case 'write_page_prosemirror':
-        return this.writePageProsemirror(args, ctx);
       case 'create_page':
         return this.createPage(args, ctx);
       case 'list_child_pages':
@@ -722,6 +707,12 @@ export class McpToolRegistry {
   }
 
   private async readPage(args: Record<string, unknown>, ctx: McpCallContext) {
+    const format = readContentFormat(args.format);
+    if (format === 'prosemirror') {
+      assertProsemirrorOnlyArgs(args, ['start', 'end', 'offset', 'limit']);
+      return this.readPageProsemirror(args, ctx);
+    }
+
     const pageId = requireString(args.pageId, 'pageId');
     const user = ctx.request.user.user;
     const page = await this.getPage(pageId, true);
@@ -833,6 +824,18 @@ export class McpToolRegistry {
   }
 
   private async writePage(args: Record<string, unknown>, ctx: McpCallContext) {
+    const format = readContentFormat(args.format);
+    if (format === 'prosemirror') {
+      assertProsemirrorOnlyArgs(args, [
+        'operation',
+        'start',
+        'end',
+        'offset',
+        'length',
+      ]);
+      return this.writePageProsemirror(args, ctx);
+    }
+
     const pageId = requireString(args.pageId, 'pageId');
     const content = requireString(args.content, 'content');
     const user = ctx.request.user.user;
@@ -875,7 +878,19 @@ export class McpToolRegistry {
     const pageId = requireString(args.pageId, 'pageId');
     const content = args.content;
     if (!content || typeof content !== 'object' || Array.isArray(content)) {
-      throw new BadRequestException('content must be a ProseMirror JSON document');
+      throw new McpToolError(
+        'INVALID_ARGUMENT',
+        'content must be a ProseMirror JSON document',
+        { expected: 'doc' },
+      );
+    }
+    const contentType = (content as Record<string, unknown>).type;
+    if (contentType !== 'doc') {
+      throw new McpToolError(
+        'INVALID_ARGUMENT',
+        'content must be a ProseMirror doc object (type: "doc")',
+        { actualType: contentType ?? null },
+      );
     }
 
     const user = ctx.request.user.user;
@@ -3111,6 +3126,31 @@ function readOperation(value: unknown): ContentOperation {
   if (value === undefined || value === null) return 'replace';
   if (value === 'replace' || value === 'append' || value === 'prepend') return value;
   throw new BadRequestException('operation must be replace, append, or prepend');
+}
+
+function readContentFormat(value: unknown): 'markdown' | 'prosemirror' {
+  if (value === undefined || value === null || value === 'markdown') return 'markdown';
+  if (value === 'prosemirror') return 'prosemirror';
+  throw new McpToolError(
+    'INVALID_ARGUMENT',
+    'format must be "markdown" or "prosemirror"',
+    { format: value ?? null },
+  );
+}
+
+function assertProsemirrorOnlyArgs(
+  args: Record<string, unknown>,
+  keys: readonly string[],
+): void {
+  const present = keys.filter(
+    (key) => args[key] !== undefined && args[key] !== null,
+  );
+  if (present.length === 0) return;
+  throw new McpToolError(
+    'INVALID_ARGUMENT',
+    `${present.join(', ')} cannot be used with format="prosemirror"`,
+    { arguments: present, format: 'prosemirror' },
+  );
 }
 
 interface MarkdownRange {
