@@ -13,14 +13,19 @@ import { McpTokenController } from './mcp-token.controller';
 import { McpTokenRepo } from './mcp-token.repo';
 import { McpTokenService } from './mcp-token.service';
 import { McpToolRegistry } from './mcp-tool-registry';
+import { McpPageMetaRepo } from './mcp-meta.repo';
+import { McpOperationRepo } from './mcp-operation.repo';
+import { CollaborationModule } from '../../collaboration/collaboration.module';
 
 @Module({
-  imports: [DatabaseModule, EnvironmentModule, AuthModule, PageModule, SearchModule, SpaceModule, CaslModule, PageAccessModule],
+  imports: [DatabaseModule, EnvironmentModule, AuthModule, PageModule, SearchModule, SpaceModule, CaslModule, PageAccessModule, CollaborationModule],
   controllers: [McpTokenController, McpController],
   providers: [
     McpTokenRepo,
     McpTokenService,
     McpAuthGuard,
+    McpPageMetaRepo,
+    McpOperationRepo,
     McpToolRegistry,
   ],
   exports: [McpTokenService],

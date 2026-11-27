@@ -41,6 +41,8 @@ import {
   UserMfa as _UserMFA,
   UserSessions,
   ApiKeys,
+  McpPageMeta as _McpPageMeta,
+  McpOperations as _McpOperations,
   ScimTokens,
   SiemDestinations,
   Watchers,
@@ -193,6 +195,14 @@ export type UpdatableUserMFA = Updateable<Omit<_UserMFA, 'id'>>;
 export type ApiKey = Selectable<ApiKeys>;
 export type InsertableApiKey = Insertable<ApiKeys>;
 export type UpdatableApiKey = Updateable<Omit<ApiKeys, 'id'>>;
+
+// MCP page metadata and operations
+export type McpPageMeta = Selectable<_McpPageMeta>;
+export type InsertableMcpPageMeta = Insertable<_McpPageMeta>;
+export type UpdatableMcpPageMeta = Updateable<Omit<_McpPageMeta, 'pageId'>>;
+export type McpOperation = Selectable<_McpOperations>;
+export type InsertableMcpOperation = Insertable<_McpOperations>;
+export type UpdatableMcpOperation = Updateable<Omit<_McpOperations, 'id'>>;
 
 // Scim Tokens
 export type ScimToken = Selectable<ScimTokens>;

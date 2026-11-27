@@ -597,6 +597,31 @@ export interface McpTokens {
   workspaceId: string;
 }
 
+export interface McpPageMeta {
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string | null;
+  pageId: string;
+  sourceUrl: string | null;
+  storyDate: string | null;
+  storyHash: string | null;
+  batchId: string | null;
+  updatedAt: Generated<Timestamp>;
+  workspaceId: string;
+}
+
+export interface McpOperations {
+  createdAt: Generated<Timestamp>;
+  error: Json | null;
+  id: Generated<string>;
+  input: Json | null;
+  result: Json | null;
+  status: string;
+  tool: string;
+  updatedAt: Generated<Timestamp>;
+  workspaceId: string;
+}
+
+
 export interface Watchers {
   id: Generated<string>;
   userId: string;
@@ -863,6 +888,8 @@ export interface DB {
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;
   mcpTokens: McpTokens;
+  mcpPageMeta: McpPageMeta;
+  mcpOperations: McpOperations;
   pages: Pages;
   publicSpaces: PublicSpaces;
   scimTokens: ScimTokens;
