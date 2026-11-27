@@ -21,6 +21,8 @@ export const AuditEvent = {
 
   // API Keys
   API_KEY_CREATED: 'api_key.created',
+  MCP_TOKEN_CREATED: 'mcp_token.created',
+  MCP_TOKEN_REVOKED: 'mcp_token.revoked',
   API_KEY_UPDATED: 'api_key.updated',
   API_KEY_DELETED: 'api_key.deleted',
 
@@ -165,6 +167,7 @@ export const AuditResource = {
   OAUTH_GRANT: 'oauth_grant',
   INTEGRATION: 'integration',
   SCIM_TOKEN: 'scim_token',
+  MCP_TOKEN: 'mcp_token',
   SSO_PROVIDER: 'sso_provider',
   WORKSPACE_INVITATION: 'workspace_invitation',
   ATTACHMENT: 'attachment',

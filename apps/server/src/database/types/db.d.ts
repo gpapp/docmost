@@ -580,6 +580,23 @@ export interface ScimTokens {
   workspaceId: string;
 }
 
+
+export interface McpTokens {
+  createdAt: Generated<Timestamp>;
+  creatorId: string;
+  deletedAt: Timestamp | null;
+  expiresAt: Timestamp | null;
+  id: Generated<string>;
+  lastUsedAt: Timestamp | null;
+  name: string;
+  revokedAt: Timestamp | null;
+  scopes: Generated<Json>;
+  tokenHash: string;
+  tokenLastFour: string;
+  updatedAt: Generated<Timestamp>;
+  workspaceId: string;
+}
+
 export interface Watchers {
   id: Generated<string>;
   userId: string;
@@ -845,6 +862,7 @@ export interface DB {
   pageLabels: PageLabels;
   pageVerifications: PageVerifications;
   pageVerifiers: PageVerifiers;
+  mcpTokens: McpTokens;
   pages: Pages;
   publicSpaces: PublicSpaces;
   scimTokens: ScimTokens;

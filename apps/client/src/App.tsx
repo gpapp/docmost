@@ -73,6 +73,7 @@ const MfaSetupRequiredPage = lazyWithPrefetch(() =>
 );
 const SpaceTrash = lazyWithPrefetch(() => import("@/pages/space/space-trash.tsx"));
 const UserApiKeys = lazyWithPrefetch(() => import("@/ee/api-key/pages/user-api-keys"));
+const McpTokenPage = lazyWithPrefetch(() => import("@/features/mcp-token/mcp-token-page"));
 const WorkspaceApiKeys = lazyWithPrefetch(
   () => import("@/ee/api-key/pages/workspace-api-keys"),
 );
@@ -225,6 +226,7 @@ export default function App() {
               element={<AccountPreferences />}
             />
             <Route path={"account/api-keys"} element={<UserApiKeys />} />
+            <Route path={"account/mcp-tokens"} element={<McpTokenPage />} />
             <Route
               path={"account/api-keys/authorized-apps"}
               element={<UserApiKeys />}

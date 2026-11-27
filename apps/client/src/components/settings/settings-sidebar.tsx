@@ -80,6 +80,11 @@ const groupedData: DataGroup[] = [
         feature: Feature.API_KEYS,
       },
       {
+        label: "MCP tokens",
+        icon: IconKey,
+        path: "/settings/account/mcp-tokens",
+      },
+      {
         label: "Connections",
         icon: IconPlug,
         path: "/settings/account/connections",
